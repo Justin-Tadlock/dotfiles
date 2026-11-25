@@ -21,7 +21,7 @@ Entry format:
 
 <!-- Promoted (removed from this file): L-007 → CLAUDE.md "Git & Branching"; L-008 → CLAUDE.md "Authorization & Data Access"; L-006 → CLAUDE.md "Correctness & Resilience Checklist: Defensive boundaries"; L-009 → CLAUDE.md "Authorization & Data Access"; L-013 → CLAUDE.md "Correctness & Resilience Checklist: Every writer"; L-003 → CLAUDE.md "Correctness & Resilience Checklist: Unknown is not negative"; L-011 → CLAUDE.md "Authorization & Data Access"; L-018 → CLAUDE.md "Correctness & Resilience Checklist: Testability"; L-014 → CLAUDE.md "Correctness & Resilience Checklist: Defensive boundaries"; L-027 → CLAUDE.md "Correctness & Resilience Checklist: Defensive boundaries"; L-028 → CLAUDE.md "Correctness & Resilience Checklist: Matching pipelines"; L-004 → CLAUDE.md "Correctness & Resilience Checklist: New states reach every consumer"; L-020 → CLAUDE.md "Correctness & Resilience Checklist: Async work outlives its UI"; L-049 → CLAUDE.md "Authorization & Data Access"; L-048 → CLAUDE.md "Correctness & Resilience Checklist: Outcomes from what was confirmed"; L-016 → CLAUDE.md "Correctness & Resilience Checklist: Same equality on both sides"; L-021 → CLAUDE.md "Correctness & Resilience Checklist: Contract changes reach every client"; L-035 → CLAUDE.md "Correctness & Resilience Checklist: Lock order"; L-041 → CLAUDE.md "Correctness & Resilience Checklist: Every variant of an action"; L-046 → CLAUDE.md "Correctness & Resilience Checklist: Test isolation"; L-064 → CLAUDE.md "Correctness & Resilience Checklist: Changes across two systems"; L-068 → CLAUDE.md "Authorization & Data Access"; L-010 → CLAUDE.md "Correctness & Resilience Checklist: Guarantees held by configuration"; L-050 → CLAUDE.md "Correctness & Resilience Checklist: Operator scripts"; L-023 → reference/correctness.md "Unknown is not negative"; L-067 → reference/security.md "Rate Limiting & Abuse"; L-047 → reference/correctness.md "Errors through every hop"; L-036 → reference/correctness.md "Transaction guarantees"; L-087 → reference/correctness.md "Lock order"; L-083 → reference/correctness.md "New states reach every consumer"; L-037 → reference/correctness.md "NULL and hidden rows in conditions"; L-095 → reference/correctness.md "Bulk actions match what the UI shows"; L-096 → reference/correctness.md "Bulk actions match what the UI shows" -->
 <!-- Merged: L-058 → L-010 (promoted); L-042 → L-036; L-056 → L-053; L-060 → L-050 (promoted); L-066 → L-023; L-034 → CLAUDE.md "Correctness & Resilience Checklist: Testability"; L-052 → correctness.md "Every writer" (promoted); L-080 → correctness.md "Lock order" (promoted) -->
-<!-- Lessons start below. Next ID: L-097 -->
+<!-- Lessons start below. Next ID: L-099 -->
 
 ### L-001: Added a parallel async path instead of reusing the existing one
 - **Area:** async, data fetching/caching
@@ -415,13 +415,13 @@ Entry format:
 - **Check:** For each loop of external calls inside one try/catch in the diff, ask whether the items are independent; if so, confirm a 4xx on one item doesn't skip the rest, and that any "retry" wording is limited to retryable failures and is still true when an earlier item was refused.
 - **Seen:** 2 (pr-review, 2026-11; pr-review, 2026-11: the fix still told the caller a retry would finish after an item had been refused)
 
-### L-091: Authorization middleware in route wiring had no test that fails when it is removed
-- **Area:** authorization, testing
-- **Pattern:** Access checks for some routes were attached as middleware where the routes are registered, while the tests called the handlers directly. Removing the middleware from a route still passed every test, and the handler behind it accepted any resource id.
-- **Root cause:** Tested the access helper and the handlers in isolation and treated the wiring between them as too simple to break, so nothing tied the check to the route.
-- **Rule:** When a route's authorization lives in middleware rather than in the handler, test the assembled route: send a request for an unauthorized resource through the real router (or assert the middleware chain for that route) and expect the denial. Prefer checks inside the handler, which handler tests already cover.
-- **Check:** For each route in the diff whose authorization is middleware, look for a test that goes through the router and would fail if that middleware were removed from that route.
-- **Seen:** 1 (pr-review, 2026-11)
+### L-091: An access rule's wiring had no test that fails when it is removed
+- **Area:** authorization, testing, React
+- **Pattern:** Access checks for some routes were attached as middleware where the routes are registered, while the tests called the handlers directly. Removing the middleware from a route still passed every test, and the handler behind it accepted any resource id. Later, a UI filter limiting which options a caller is offered was written inline in a component: the rule helper it called was tested, but reverting the component's use of it passed every test.
+- **Root cause:** Tested the access helper and the handlers or components in isolation and treated the wiring between them as too simple to break, so nothing tied the check to where it applies.
+- **Rule:** When a route's authorization lives in middleware rather than in the handler, test the assembled route: send a request for an unauthorized resource through the real router (or assert the middleware chain for that route) and expect the denial. Prefer checks inside the handler, which handler tests already cover. In UI code, put the filtering an access rule drives in a pure function the component calls with its own inputs, and test that function.
+- **Check:** For each route in the diff whose authorization is middleware, look for a test that goes through the router and would fail if that middleware were removed from that route. For each UI list or control filtered by role, confirm the filtering is a tested function, not inline component code.
+- **Seen:** 2 (pr-review, 2026-11; pr-review, 2026-11)
 
 ### L-092: After resetting the module registry, a test seeded a singleton from its original import
 - **Area:** testing
@@ -445,4 +445,20 @@ Entry format:
 - **Root cause:** Treated reviving an existing control as a pure wiring fix and assumed its behavior had already been exercised. Code that never ran in production is effectively unreviewed new code.
 - **Rule:** When a change makes previously unreachable code reachable (an unrendered control, a dead branch, a disabled flag), review and test its behavior to the same standard as new code. Give sibling controls the same conventions (page reset, validation, loading state).
 - **Check:** For each control or branch the diff makes reachable, confirm a test exercises its handler, and compare its side effects with the controls next to it.
+- **Seen:** 1 (pr-review, 2026-11)
+
+### L-097: Cited a private planning document in code others maintain
+- **Area:** documentation, collaboration
+- **Pattern:** Code comments and test names explained a rule by pointing at a decision record kept only in the author's private notes. Teammates could not open the reference, and the comment no longer stated the rule itself.
+- **Root cause:** Treated personal planning documents as shared project documentation and used the reference as shorthand for the rule.
+- **Rule:** In code, tests, commit messages and PR text, state the rule or reason itself. Reference only documents that live in the repository or a shared tracker every maintainer can open.
+- **Check:** Grep the added lines for decision-record ids, "ADR", "amendment" or other planning-note identifiers; each must point to a file in the repository or be replaced by the rule it stands for.
+- **Seen:** 2 (user-feedback, 2026-11; pr-review, 2026-11)
+
+### L-098: Wrote fewer tests than the agreed plan listed
+- **Area:** testing, process
+- **Pattern:** The agreed plan listed a denial test for each endpoint a newly allowed role must still be refused on. The implementation covered most of them and silently skipped two, so a later change to the shared check could open those endpoints without a failing test.
+- **Root cause:** Wrote tests from a recollection of the plan instead of working through its test list item by item.
+- **Rule:** Treat the plan's test list as a checklist: add each listed case, or record why it was dropped, before calling the work done.
+- **Check:** Before finishing, map every test case the plan names to a test in the diff or to a noted deviation.
 - **Seen:** 1 (pr-review, 2026-11)
