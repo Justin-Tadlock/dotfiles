@@ -481,8 +481,8 @@ Entry format:
 
 ### L-103: A guard repeated at several stages was only tested at the stage the tests happen to reach
 - **Area:** testing, concurrency
-- **Pattern:** A status re-check ran when each item was claimed and again in the write that followed. Every race test changed the status during the external call between the two, so only the later check was exercised; deleting the claim-time check passed the suite, though it was the only guard on a path with no later write.
+- **Pattern:** A status re-check ran when each item was claimed and again in the write that followed. Every race test changed the status during the external call between the two, so only the later check was exercised; deleting the claim-time check passed the suite, though it was the only guard on a path with no later write. Later, a sweep of "remove each guard copy" covered the status and permission checks but not the row locks; two locks in a write transaction were masked by a broader lock taken later in the same transaction for another purpose, so removing either passed every test.
 - **Root cause:** Wrote race tests for "the state changes mid-run" without placing the change at each point where a copy of the guard runs, and mutation-checked the rule as one unit.
-- **Rule:** When a guard runs at several stages, mutation-check each copy separately, and give each one a test that changes the state just before that stage (a hook in the transaction runner or the external fake). Include the paths that skip the later stages.
-- **Check:** For each guard that appears more than once in the diff, delete one copy at a time and run the tests; each deletion must fail a test.
-- **Seen:** 1 (pr-review, 2026-12)
+- **Rule:** When a guard runs at several stages, mutation-check each copy separately, and give each one a test that changes the state just before that stage (a hook in the transaction runner or the external fake). Include the paths that skip the later stages. Count locks (`FOR UPDATE` / `FOR SHARE`, lock helpers) as guards too; when a later statement in the same transaction locks an overlapping set, test the path where it doesn't run, or place the concurrent change between the two.
+- **Check:** For each guard that appears more than once in the diff, delete one copy at a time and run the tests; each deletion must fail a test. Include every lock statement in the deletion sweep.
+- **Seen:** 2 (pr-review, 2026-12; pr-review, 2026-12)
