@@ -481,8 +481,8 @@ Entry format:
 
 ### L-104: Skipped an idempotent external write because an eventually consistent read said it was already done
 - **Area:** external systems, consistency
-- **Pattern:** A bulk lockout read each account's state from a provider's search index and sent the "block" call only for accounts the index showed unblocked. Right after an unblock, the index could still say "blocked", so the block was skipped while the local record was marked done; later runs skipped the record as finished, leaving the account usable indefinitely.
+- **Pattern:** A bulk lockout read each account's state from a provider's search index and sent the "block" call only for accounts the index showed unblocked. Right after an unblock, the index could still say "blocked", so the block was skipped while the local record was marked done; later runs skipped the record as finished, leaving the account usable indefinitely. Later, after the per-account write was made unconditional, the decision whether to act on a record at all still came from the same lagging read ("no account shows blocked, so leave this member alone"), so a record changed seconds earlier was reported unchanged and never retried.
 - **Root cause:** Used a lagging read as the authority for whether a write was needed, to save one idempotent call.
-- **Rule:** When the write is idempotent, send it whenever the target state matters (especially for lockouts), instead of deciding from an eventually consistent read; or re-read from a strongly consistent endpoint first. Never let a step that marks the local record done depend on a lagging "already done".
-- **Check:** For each external write in the diff guarded by `if (!state)` where `state` came from a search, list or cache, confirm the source is strongly consistent or remove the guard.
-- **Seen:** 1 (pr-review, 2026-12)
+- **Rule:** When the write is idempotent, send it whenever the target state matters (especially for lockouts), instead of deciding from an eventually consistent read; or re-read from a strongly consistent endpoint first. Never let a step that marks the local record done depend on a lagging "already done". This covers the decision to act on a record at all, not only which of its items to write.
+- **Check:** For each external write in the diff guarded by `if (!state)` where `state` came from a search, list or cache, confirm the source is strongly consistent or remove the guard. Also flag any early `return` / skip of a record decided from the same lagging read.
+- **Seen:** 2 (pr-review, 2026-12; pr-review, 2026-12)
